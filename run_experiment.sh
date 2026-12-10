@@ -177,6 +177,7 @@ fi
 
 cores='2 4 8'
 variant=baseline
+variant_given=0
 extra=''
 gem5="$HOME/gem5/build/X86/gem5.opt"
 jobs=4
@@ -186,6 +187,7 @@ results=results
 dry=0
 host_rss=0
 retry_failed=0
+config_script=mesi_two_level_se_multi.py
 seed=5489
 runner=$(hostname)
 while (( $# )); do
@@ -193,23 +195,28 @@ while (( $# )); do
         --cores|--variant|--extra-args|--gem5-bin|--jobs|--conf|--filter|--results|--seed|--runner)
             (( $# >= 2 )) || die "$1 requires a value"
             case "$1" in
-                --cores) cores=$2 ;; --variant) variant=$2 ;; --extra-args) extra=$2 ;;
+                --cores) cores=$2 ;; --variant) variant=$2; variant_given=1 ;; --extra-args) extra=$2 ;;
                 --gem5-bin) gem5=$2 ;; --jobs) jobs=$2 ;; --conf) conf=$2 ;;
                 --filter) filter=$2 ;; --results) results=$2 ;;
                 --seed) seed=$2 ;; --runner) runner=$2 ;;
             esac
             shift 2 ;;
+        --ruby-prefetch) config_script=mesi_two_level_se_ruby_prefetch.py; shift ;;
         --retry-failed) retry_failed=1; shift ;;
         --host-rss) host_rss=1; shift ;;
         --dry-run) dry=1; shift ;;
         -h|--help)
             echo 'Usage: ./run_experiment.sh [--cores "2 4 8"] [--variant NAME]'
             echo '  [--extra-args "..."] [--gem5-bin PATH] [--jobs N] [--conf FILE]'
-            echo '  [--filter REGEX] [--dry-run] [--results DIR] [--seed N] [--runner NAME] [--retry-failed] [--host-rss]'
+            echo '  [--filter REGEX] [--dry-run] [--results DIR] [--seed N] [--runner NAME] [--retry-failed] [--host-rss] [--ruby-prefetch]'
             exit 0 ;;
         *) die "unknown option: $1" ;;
     esac
 done
+if [[ $config_script == mesi_two_level_se_ruby_prefetch.py ]]; then
+    if (( ! variant_given )); then variant=ruby-prefetch; fi
+    [[ $variant != baseline ]] || die '--ruby-prefetch requires a variant distinct from baseline'
+fi
 [[ "$variant" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$ && "$variant" != .. ]] || die 'invalid variant name'
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || die '--jobs must be a positive integer'
 read -r -a core_list <<< "$cores"
@@ -253,6 +260,7 @@ seed=$(python3 -c 'import sys; n = int(sys.argv[1]); sys.exit(1) if not 0 <= n <
 gem5=$(realpath -m -- "$gem5")
 base="$(realpath -m -- "$results")/$variant"
 if (( dry )); then
+    echo "# simulator config: $config_script"
     if (( retry_failed )); then
         echo '# --retry-failed: incomplete or FAILED run directories would move to _failed/ before dispatch'
     fi
@@ -333,7 +341,7 @@ for (( i=0; i<${#records[@]}; i+=5 )); do
     done
 done > "$state/tasks"
 python3 "$repo/scripts/run_provenance.py" "$repo" "$base" "$state" "$gem5" \
-    "$conf" "$runner" "$seed" "$extra" "$state/tasks" "$retry_failed"
+    "$conf" "$runner" "$seed" "$extra" "$state/tasks" "$retry_failed" "$config_script"
 xargs -0 -r -n 6 -P "$jobs" "$self" --worker < "$state/tasks" &
 dispatcher=$!
 result=0

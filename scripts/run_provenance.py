@@ -9,9 +9,9 @@ import subprocess
 import sys
 
 if __package__:
-    from .staged_workload import experiment_layout, resolve_args
+    from .staged_workload import BASELINE_CONFIG, experiment_layout, measured_config, resolve_args
 else:
-    from staged_workload import experiment_layout, resolve_args
+    from staged_workload import BASELINE_CONFIG, experiment_layout, measured_config, resolve_args
 
 VARIANT_FIELDS = ("gem5_sha256", "seed", "config_sha256")
 TREE_FIELDS = ("gem5_source_tree_sha256", "gem5_source_file_count")
@@ -117,7 +117,7 @@ def check_existing(run, expected, retry_failed=False, *, fields=GUARD_FIELDS, wa
         raise ValueError(f"{run}: {error}; use a new --variant") from error
 
 
-def preflight(repo, base, state, gem5, conf, runner, seed, extra, tasks, retry="0"):
+def preflight(repo, base, state, gem5, conf, runner, seed, extra, tasks, retry="0", config_script=BASELINE_CONFIG):
     repo, base, state, gem5, conf = map(Path, (repo, base, state, gem5, conf))
     source = gem5_source_root(gem5)
     source_provenance = gem5_source_provenance(source)
@@ -127,12 +127,14 @@ def preflight(repo, base, state, gem5, conf, runner, seed, extra, tasks, retry="
 
     common = dict(gem5_bin=str(gem5), gem5_git_commit=gem5_commit(source),
                   gem5_sha256=sha256(gem5),
-                  config_sha256=sha256(repo / "mesi_two_level_se_multi.py"),
+                  config_sha256=sha256(repo / measured_config({"config_script": config_script})),
                   experiments_conf_sha256=sha256(conf), seed=int(seed),
                   runner=runner, nproc=int(subprocess.check_output(["nproc"])),
                   kernel=os.uname().release, repo_commit=git("rev-parse", "HEAD"),
                   repo_dirty=bool(git("status", "--porcelain")), repo_root=str(repo),
                   extra_args=extra, **source_provenance, **gem5_build_info(gem5))
+    if config_script != BASELINE_CONFIG:
+        common["config_script"] = config_script
     items = Path(tasks).read_bytes().decode().split("\0")[:-1]
     hashes = {}
     names = set()
@@ -153,11 +155,11 @@ def preflight(repo, base, state, gem5, conf, runner, seed, extra, tasks, retry="
         if check_existing(run, meta, retry_failed=retry == "1"):
             retries.append(run)
         (state / f"{name}.json").write_text(json.dumps(meta))
-    # A filtered sweep still shares provenance with the variant's completed runs.
+    # A filtered sweep must retain the same source fingerprint and config mode.
     for run in sorted(base.iterdir()):
         if (run.name not in names and not run.name.startswith(".") and run.name != "_failed"
                 and run.is_dir() and not run.is_symlink() and not retryable(run)):
-            check_existing(run, common, fields=TREE_FIELDS)
+            check_existing(run, common, fields=(*TREE_FIELDS, "config_sha256"))
     # Finish validating the sweep before moving any prior attempts.
     for run in retries:
         archive_failed(run)

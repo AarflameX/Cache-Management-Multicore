@@ -13,6 +13,7 @@ import sys
 
 from check_cache_indexing import check
 from run_provenance import sha256
+from staged_workload import PREFETCH_CONFIG, measured_config
 
 ROOT = Path(__file__).resolve().parents[1]
 PASS = {
@@ -91,14 +92,15 @@ def verify(run, gem5, barnes_binary):
         raise ValueError("verification requires a completed measurement")
     meta = json.loads((run / "run.json").read_text())
     if (meta["cores"], meta["seed"], meta["roi"], meta["extra_args"]) != (4, 5489, 1, ""):
-        raise ValueError("measurement must be a four-core, seed-5489 baseline ROI")
-    config = ROOT / "mesi_two_level_se_multi.py"
+        raise ValueError("measurement must be a four-core, seed-5489 ROI with no extra flags")
+    config = ROOT / measured_config(meta)
+    prefetch = config.name == PREFETCH_CONFIG
     bench = meta["benchmark"]
     measured = ROOT / "benchmarks" / meta["suite"] / "bin-roi" / bench
     if (sha256(gem5), sha256(config), sha256(measured)) != (
             meta["gem5_sha256"], meta["config_sha256"], meta["benchmark_sha256"]):
         raise ValueError("current gem5, config or benchmark differs from the measurement")
-    check(run, 4)
+    check(run, 4, prefetch=prefetch)
 
     work = run / "verification"
     work.mkdir(exist_ok=True)
@@ -128,6 +130,7 @@ def verify(run, gem5, barnes_binary):
             command.extend(["--input", str(stdin)])
         simulated = run_log([*command, "--literal-args", "--args", *args],
                             work, "gem5.log", timeout)
+        check(work / "m5out", 4, prefetch=prefetch)
         if not re.search(r"^Exiting @ tick \d+ because exiting with last active thread context",
                          simulated, re.M):
             raise ValueError("guest did not reach normal process exit")

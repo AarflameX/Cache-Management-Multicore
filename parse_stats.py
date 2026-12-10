@@ -59,7 +59,11 @@ FIELDS += ["simTicks", "sim_seconds_from_ticks", "IPC", "peak_rss_kib",
            *REPLACEMENT_EVENTS, "L2_replacements"]
 
 
-def parse_run(run):
+RUBY_PREFETCH_COUNTERS = ("numMissObserved", "numAllocatedStreams", "numPrefetchRequested",
+                          "numHits", "numPartialHits", "numPagesCrossed", "numMissedPrefetchedBlocks")
+
+
+def parse_run(run, *, ruby_prefetch_stats=False):
     meta = json.loads((run / "run.json").read_text())
     blocks, current = [], None
     for line in (run / "stats.txt").read_text().splitlines():
@@ -111,10 +115,12 @@ def parse_run(run):
             raise ValueError(f"block {index}: L2 bank indices changed: {sorted(found_banks)} "
                              f"versus {sorted(banks)}")
 
-    def total(name, integer=False):
+    def total(name, integer=False, *, zero_suppressed=False):
         values = []
         for index, block in enumerate(blocks[:roi], 1):
             if name not in block:
+                if zero_suppressed:
+                    continue
                 raise ValueError(f"missing expected stat {name} in block {index}")
             value = Decimal(block[name])
             if not value.is_finite() or value < 0 or (integer and value != value.to_integral_value()):
@@ -214,6 +220,23 @@ def parse_run(run):
         row[field] = value
         row[field + "_per_kinst"] = (1000 * value / row["instructions"]
                                       if value != "" and row["instructions"] else "")
+    if ruby_prefetch_stats:
+        for stat in RUBY_PREFETCH_COUNTERS:
+            row[stat] = sum(total(f"{PREFIX}l1_controllers{i}.prefetcher.RubyPrefetcher.{stat}", True)
+                            for i in range(cores))
+        row["L1I_misses"] = sum(counters("l1_controllers", i, "L1Icache")[1] for i in range(cores))
+        # SLICC omits zero state/event totals. Require evidence of controller
+        # transition profiling in EACH ROI before interpreting absent bins.
+        controller = PREFIX + "L1Cache_Controller."
+        if not all(any(name.startswith(controller) and name.endswith("::total")
+                       and "." in name[len(controller):] for name in block) for block in blocks[:roi]):
+            raise ValueError("missing L1 state/event transition profile")
+        for event in ("PF_Load", "PF_Store", "PF_Ifetch"):
+            row[event + "_issued"] = sum(total(controller + f"{state}.{event}::total", True,
+                                               zero_suppressed=True) for state in ("NP", "I"))
+        row["PF_valid_line_replacements"] = sum(
+            total(controller + f"{state}.PF_L1_Replacement::total", True, zero_suppressed=True)
+            for state in ("S", "E", "M"))
     return row
 
 

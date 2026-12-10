@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 
-def check(outdir, cores):
+def check(outdir, cores, *, prefetch=False):
     ini = configparser.ConfigParser(interpolation=None)
     with (outdir / "config.ini").open() as stream:
         ini.read_file(stream)
@@ -39,7 +39,11 @@ def check(outdir, cores):
             raise ValueError(f"{cache['path']} must use 64-byte lines")
 
     for controller in l1s:
-        expect(controller, enable_prefetch=False, l2_select_num_bits=1)
+        expect(controller, enable_prefetch=prefetch, l2_select_num_bits=1)
+        if prefetch:
+            expect(controller["prefetcher"], type="RubyPrefetcher", block_size=64, num_streams=4,
+                   unit_filter=8, nonunit_filter=8, train_misses=4, num_startup_pfs=1,
+                   cross_page=False, page_shift=12)
         for name in ("L1Icache", "L1Dcache"):
             check_cache(controller[name], 32768, 2, 6)
     for bank in l2s:
@@ -51,8 +55,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("outdir", type=Path)
     parser.add_argument("--cores", type=int, required=True)
+    parser.add_argument("--ruby-prefetch", action="store_true")
     args = parser.parse_args()
     try:
-        check(args.outdir, args.cores)
+        check(args.outdir, args.cores, prefetch=args.ruby_prefetch)
     except (ValueError, KeyError, OSError, configparser.Error) as error:
         parser.exit(1, f"{error}\n")

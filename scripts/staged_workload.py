@@ -9,6 +9,17 @@ import subprocess
 import sys
 
 
+BASELINE_CONFIG = "mesi_two_level_se_multi.py"
+PREFETCH_CONFIG = "mesi_two_level_se_ruby_prefetch.py"
+
+
+def measured_config(metadata):
+    name = metadata.get("config_script", BASELINE_CONFIG)
+    if name not in (BASELINE_CONFIG, PREFETCH_CONFIG):
+        raise ValueError(f"unrecognized simulator config: {name}")
+    return name
+
+
 def layout(suite, bench, core, tokens, stdin, origin, *, standalone=False):
     cwd = Path("/tmp/cmm-run") / f"{suite}_{bench}_c{core}"
     binary = cwd / "bin" / bench
@@ -78,8 +89,12 @@ def launch(repo, gem5, suite, bench, core, source, stdin, *tokens):
     if len(tokens) == 1 and not experiment:
         tokens = shlex.split(tokens[0])
     guest, copies = layout(suite, bench, core, tokens, stdin, origin, standalone=not experiment)
-    if experiment and guest != json.loads((origin / "run.json").read_text())["guest"]:
-        raise ValueError("guest workload differs from run.json")
+    config = BASELINE_CONFIG
+    if experiment:
+        metadata = json.loads((origin / "run.json").read_text())
+        config = measured_config(metadata)
+        if guest != metadata["guest"]:
+            raise ValueError("guest workload differs from run.json")
     cwd = Path(guest["cwd"])
     private_dir(cwd.parent)
     private_dir(cwd)
@@ -95,7 +110,7 @@ def launch(repo, gem5, suite, bench, core, source, stdin, *tokens):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target)
     options = [] if experiment else ["--outdir=" + str(origin / "m5out")]
-    command = [os.path.abspath(gem5), *options, repo + "/mesi_two_level_se_multi.py",
+    command = [os.path.abspath(gem5), *options, str(Path(repo) / config),
                "--binary", guest["executable"], "--cores", core, "--env-json", json.dumps(guest["env"])]
     if stdin:
         command.extend(["--input", guest["stdin"]])
