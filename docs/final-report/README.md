@@ -64,7 +64,8 @@ coherence statistics for workloads outside the figure.
   [Coherence counter mapping](../stats_mapping.md)
 
 Regenerate the table and plot from the archived CSV with
-`python3 scripts/render_report_baseline.py` (requires Matplotlib).
+`python3 scripts/render_report_baseline.py` (requires Matplotlib 3.7 or later).
+[Matplotlib release notes](https://matplotlib.org/3.7.5/users/prev_whats_new/whats_new_3.7.0.html#figure-legends-can-be-placed-outside-figures-using-constrained-layout)
 
 ## Four-core Ruby stream prefetching
 
@@ -103,13 +104,21 @@ Predictor requests precede optional-queue filtering. Coherent issues count the r
 
 The saved Person 2 OFF/ON metadata match for workload arguments, benchmark binaries, guest inputs, four cores, ROI mode, seed and simulator build. The retained raw configuration dumps agree on effective L1 and L2 geometry. After normalizing the prefetch-enable flags, the saved configuration JSON is identical for each pair. All three OFF runs have passing correctness reports. The ON correctness reports are unavailable, so the comparisons remain provisional. [Published local benchmark results](https://github.com/AarflameX/Cache-Management-Multicore/releases/tag/aarnesh-benchmark-results-r01) · [Geometry checks](../../scripts/check_cache_indexing.py)
 
-| Workload | Guest arguments | OFF ROI ticks | ON ROI ticks | Provisional speedup | L1D miss rate, OFF → ON | L1D MPKI, OFF → ON | ON marked hits |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| GAP BFS | `-g 16 -n 1` | 2,837,188,305 | 2,283,451,596 | 1.2425× | 6.30% → 3.89% | 18.11 → 11.17 | 37,980 |
-| SPLASH-4 RADIX | `-p4 -n4194304 -r1024` | 173,946,128,085 | 146,967,621,597 | 1.1836× | 10.89% → 9.06% | 48.66 → 40.42 | 1,821,381 |
-| SPLASH-4 OCEAN-NOCONT | `-p4 -n258` | 241,105,073,580 | 187,496,735,913 | 1.2859× | 8.21% → 5.56% | 34.50 → 23.32 | 3,467,510 |
+| Workload | Guest arguments | OFF ROI ticks | ON ROI ticks | Provisional speedup | L1D miss rate, OFF → ON | L1D MPKI, OFF → ON |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| GAP BFS | `-g 16 -n 1` | 2,837,188,305 | 2,283,451,596 | 1.2425× | 6.30% → 3.89% | 18.11 → 11.17 |
+| SPLASH-4 RADIX | `-p4 -n4194304 -r1024` | 173,946,128,085 | 146,967,621,597 | 1.1836× | 10.89% → 9.06% | 48.66 → 40.42 |
+| SPLASH-4 OCEAN-NOCONT | `-p4 -n258` | 241,105,073,580 | 187,496,735,913 | 1.2859× | 8.21% → 5.56% | 34.50 → 23.32 |
 
-The local release exports provide marked hits. Predictor request, coherent issue, partial-hit and valid-displacement totals are unavailable in those exports and appear as blank cells in the [evidence CSV](prefetch-evidence.csv). BARNES has no reported paired speedup because its OFF measurement came from Person 1's X86 build and its ON measurement came from Person 2's ALL build. The latter also lacks a linked correctness report. [Published S2 results](https://github.com/AarflameX/Cache-Management-Multicore/releases/tag/s2-experimental-results-r01) · [Published local benchmark results](https://github.com/AarflameX/Cache-Management-Multicore/releases/tag/aarnesh-benchmark-results-r01)
+| Workload | ON predictor requests | ON coherent issues | ON marked hits | ON partial hits | ON valid L1 displacements |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GAP BFS | 43,075 | 42,913 | 37,980 | 3,134 | 41,738 |
+| SPLASH-4 RADIX | 1,943,190 | 1,943,080 | 1,821,381 | 120,726 | 1,925,911 |
+| SPLASH-4 OCEAN-NOCONT | 4,369,176 | 4,360,578 | 3,467,510 | 499,702 | 4,270,494 |
+
+*Provisional local comparisons.* The ON counters come from the first ROI block in each retained `results/phase3/s2-on-r01/<job>/stats.txt`. Marked hits also agree with the published local exports. [Exact inputs and derived metrics](prefetch-evidence.csv) · [ROI parser](../../parse_stats.py)
+
+BARNES has no reported paired speedup because its OFF measurement came from Person 1's X86 build and its ON measurement came from Person 2's ALL build. The latter also lacks a linked correctness report. [Published S2 results](https://github.com/AarflameX/Cache-Management-Multicore/releases/tag/s2-experimental-results-r01) · [Published local benchmark results](https://github.com/AarflameX/Cache-Management-Multicore/releases/tag/aarnesh-benchmark-results-r01)
 
 #### Host wall time
 
@@ -128,7 +137,7 @@ These elapsed times describe the simulator jobs on their hosts, in seconds round
 #### Source records
 
 - The S2 release contains the OFF JSON exports in `person1-cal-l1fix-round01-s2.tar.gz` (PR, FFT and OCEAN-CONT) and `person1-extra-cal-l1fix-round01-s2.tar.gz` (LU-NOCONT and the unmatched BARNES control). The ON archive `person1-s2-on-r01.tar.gz` contains `s2-on-r01/<job>/paired.json`, `stats.txt` and `exports/s2-on-r01/<job>.json`. The saved OFF/ON exports carry the L1D/L2 miss rates and host timings. [S2 Experimental Results, Round 01](https://github.com/AarflameX/Cache-Management-Multicore/releases/tag/s2-experimental-results-r01)
-- The local release contains `aarnesh-benchmark-results-r01.tar.gz` with `cal-l1fix-round01-s2/<job>.json` and `s2-on-r01/<job>.json` for the provisional comparisons. The accompanying retained local configuration dumps are under `results/calibration/person2/cal-l1fix-round01-s2/` and `results/phase3/s2-on-r01/`. [Aarnesh benchmark results, Round 01](https://github.com/AarflameX/Cache-Management-Multicore/releases/tag/aarnesh-benchmark-results-r01)
+- The local release contains `aarnesh-benchmark-results-r01.tar.gz` with `cal-l1fix-round01-s2/<job>.json` and `s2-on-r01/<job>.json` for the provisional comparisons. The retained local configuration dumps are under `results/calibration/person2/cal-l1fix-round01-s2/` and `results/phase3/s2-on-r01/`. The latter also holds the ON statistics dumps. [Aarnesh benchmark results, Round 01](https://github.com/AarflameX/Cache-Management-Multicore/releases/tag/aarnesh-benchmark-results-r01)
 
 ## Victim Buffer Design and Cost Modeling
 
