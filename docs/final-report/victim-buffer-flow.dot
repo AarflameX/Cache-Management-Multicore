@@ -1,0 +1,43 @@
+digraph VictimBuffer {
+    graph [
+        rankdir=TB, bgcolor="white", pad=0.22, nodesep=0.24, ranksep=0.50,
+        label="Proposed Ruby L1D victim-buffer design", labelloc=t,
+        fontname="DejaVu Sans Bold", fontsize=17, fontcolor="#142638"
+    ]
+    node [
+        shape=box, style="rounded,filled", margin="0.15,0.09",
+        fontname="DejaVu Sans", fontsize=11, color="#9AB0C4",
+        fontcolor="#142638", fillcolor="#F2F6FA"
+    ]
+    edge [
+        color="#607B91", fontcolor="#344B5F", fontname="DejaVu Sans",
+        fontsize=10, arrowsize=0.70
+    ]
+
+    evict [label="Core 0 L1D evicts\na valid line"]
+    demand [label="Core 0 later misses\nin its L1D"]
+    remote [label="Core 1 requests a line\nheld dirty by core 0"]
+
+    admit [label="Admit line and MESI state\ninto core 0’s victim buffer", fillcolor="#E7F0FA"]
+    lookup [label="Search core 0’s\nvictim buffer", fillcolor="#E7F0FA"]
+    forward [label="Shared L2 sends request\nto core 0’s controller", fillcolor="#E7F0FA"]
+
+    writeback [label="Write back a dirty buffer\nvictim before discarding it"]
+    hit [label="Restore line to L1D\nand serve with\nvalid permissions", fillcolor="#E6F4EE", color="#8FB7A5"]
+    miss [label="Send request\nto shared L2"]
+    owner [label="Return latest data.\nDowngrade or transfer\nownership.", fillcolor="#FFF1DD", color="#C9AB7E"]
+
+    { rank=same; evict; demand; remote; }
+    { rank=same; admit; lookup; forward; }
+    { rank=same; writeback; hit; miss; owner; }
+
+    evict -> admit
+    admit -> writeback [label="if displaced"]
+    demand -> lookup
+    lookup -> hit [label="hit"]
+    lookup -> miss [label="miss"]
+    remote -> forward
+    forward -> owner
+    evict -> demand -> remote [style=invis]
+    writeback -> hit -> miss -> owner [style=invis]
+}
