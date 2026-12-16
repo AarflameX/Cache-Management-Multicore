@@ -1,5 +1,7 @@
 # Multicore cache management
 
+[Final study report](docs/final-report/README.md) · [Project objectives slide (.pptx)](docs/final-report/objective-slide.pptx)
+
 gem5 v25.1.0.1, built with PROTOCOL=MESI_Two_Level, CPU type TIMING
 
 After cloning, install the benchmark build dependencies on Linux x86-64:

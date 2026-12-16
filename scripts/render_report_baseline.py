@@ -41,7 +41,7 @@ def write_table(rows):
         "**Measured Ruby baseline (archived, pre-fix).**",
         "Each row is one saved run. Coherence rates are events or messages per 1,000",
         "committed ROI instructions (ki). Published values are rounded. See the",
-        "[baseline section](baseline.md) for definitions and the",
+        "[baseline section](README.md#ruby-baseline-scaling-across-2-4-and-8-cores) for definitions and the",
         "[archived CSV](../../data/baseline_summary.csv) for source precision and host wall time.",
         "",
         "| Suite | Workload | Cores | " + " | ".join(name for name, *_ in TABLE_COLUMNS) + " |",

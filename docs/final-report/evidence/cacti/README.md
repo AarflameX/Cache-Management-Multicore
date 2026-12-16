@@ -1,6 +1,6 @@
 # Saved CACTI 6.5 inputs and outputs
 
-Each directory contains the input configuration, text log, and CSV from one saved standalone CACTI run. The model was built from `ext/mcpat/cacti` in the gem5 v25.1.0.1 source tarball. The copies here normalize trailing whitespace. [Report tables and interpretation](../../victim-buffer.md#modeled-hardware-costs)
+Each directory contains the input configuration, text log, and CSV from one saved standalone CACTI run. The model was built from `ext/mcpat/cacti` in the gem5 v25.1.0.1 source tarball. The copies here normalize trailing whitespace. [Report tables and interpretation](../../README.md#modeled-hardware-costs)
 
 The CSV is the source for area and standby leakage. In the bundled CACTI code, `output_data_csv` in `io.cc` adds gate leakage to subthreshold leakage for the standby column. The text log records the input settings, CACTI version, and the fully associative mode for each victim-buffer run.
 
